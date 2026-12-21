@@ -14,11 +14,12 @@ def rows(frame):
     return frame.to_dict("records")
 
 
-def can_reach(bf, start, src, dst):
+def getting_through(bf, start, src, dst):
+    """Return example packets that get through. Batfish searches every protocol and port."""
     from pybatfish.datamodel.flow import HeaderConstraints, PathConstraints
     found = bf.q.reachability(pathConstraints=PathConstraints(startLocation=start),
                               headers=HeaderConstraints(srcIps=src, dstIps=dst), actions="SUCCESS")
-    return bool(rows(found.answer().frame()))
+    return [str(r["Flow"]) for r in rows(found.answer().frame())]
 
 
 # (name, start interface, source, destination, should it work?)
@@ -41,8 +42,11 @@ def run(bf):
           for r in rows(bf.q.ospfSessionCompatibility().answer().frame()) if r["Session_Status"] != "ESTABLISHED"]),
     ]
     for name, start, src, dst, expected in POLICY:
-        actual = can_reach(bf, start, src, dst)
-        out.append((name, [] if actual == expected else [f"{src} to {dst}: {'allowed' if actual else 'blocked'}"]))
+        flows = getting_through(bf, start, src, dst)
+        if bool(flows) == expected:
+            out.append((name, []))
+        else:
+            out.append((name, [f"allowed: {f}" for f in flows] or [f"blocked: {src} to {dst}"]))
     return out
 
 

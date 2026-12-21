@@ -9,7 +9,7 @@ import validate as v
 
 def fake(monkeypatch, reachable, refs=(), ospf="ESTABLISHED"):
     ans = lambda rows: NS(answer=lambda: NS(frame=lambda: NS(to_dict=lambda _: list(rows))))
-    monkeypatch.setattr(v, "can_reach", lambda bf, start, src, dst: (src, dst) in reachable)
+    monkeypatch.setattr(v, "getting_through", lambda bf, start, src, dst: ["a packet"] if (src, dst) in reachable else [])
     return NS(q=NS(fileParseStatus=lambda: ans([{"File_Name": "a.cfg", "Status": "PASSED"}]),
                    undefinedReferences=lambda: ans(refs),
                    ospfSessionCompatibility=lambda: ans([{"Interface": "a", "Remote_Interface": "b", "Session_Status": ospf}])))
