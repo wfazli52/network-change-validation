@@ -13,6 +13,10 @@ Many outages come from planned changes. One wrong ACL line can cut off a buildin
 
 A ping tests one packet. Batfish's reachability question searches every matching packet for one that gets through.
 
+## The hole it found
+
+The guest ACL started with `permit udp any eq bootpc any eq bootps`. It looks harmless, because guests need DHCP. But the second `any` includes Finance, and an ACL stops at the first match, so the deny lines below never saw that packet. A ping test would have passed. Batfish found it because it tries every protocol and port.
+
 ## Break it on purpose
 
 1. In `snapshot/configs/DIST-A1.cfg`, delete `ip access-group GUEST-A-IN in`. The two guest checks should fail.

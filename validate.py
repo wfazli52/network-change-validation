@@ -14,19 +14,25 @@ def rows(frame):
     return frame.to_dict("records")
 
 
-def getting_through(bf, start, src, dst):
+def getting_through(bf, start, src, dst, **headers):
     """Return example packets that get through. Batfish searches every protocol and port."""
     from pybatfish.datamodel.flow import HeaderConstraints, PathConstraints
     found = bf.q.reachability(pathConstraints=PathConstraints(startLocation=start),
-                              headers=HeaderConstraints(srcIps=src, dstIps=dst), actions="SUCCESS")
+                              headers=HeaderConstraints(srcIps=src, dstIps=dst, **headers), actions="SUCCESS")
     return [str(r["Flow"]) for r in rows(found.answer().frame())]
 
 
-# (name, start interface, source, destination, should it work?)
+DHCP = {"ipProtocols": ["UDP"], "srcPorts": "68", "dstPorts": "67"}
+
+# (name, start interface, source, destination, should it work?, extra packet details)
 POLICY = [
-    ("Staff can reach the servers", "@enter(DIST-A1[Vlan10])", "10.10.10.50", "10.10.50.10", True),
-    ("Guest cannot reach Finance", "@enter(DIST-A1[Vlan30])", "10.10.30.50", "10.10.20.10", False),
-    ("Guest cannot reach Staff", "@enter(DIST-A1[Vlan30])", "10.10.30.50", "10.10.10.50", False),
+    ("Staff can reach the servers", "@enter(DIST-A1[Vlan10])", "10.10.10.50", "10.10.50.10", True, {}),
+    ("Guest can renew an address", "@enter(DIST-A1[Vlan30])", "10.10.30.50", "10.10.254.1", True, DHCP),
+    ("Guest cannot reach Finance", "@enter(DIST-A1[Vlan30])", "10.10.30.50", "10.10.20.10", False, {}),
+    ("Guest cannot reach Staff", "@enter(DIST-A1[Vlan30])", "10.10.30.50", "10.10.10.50", False, {}),
+    ("Guest cannot reach Finance (second switch)", "@enter(DIST-A2[Vlan30])", "10.10.30.50", "10.10.20.10", False, {}),
+    ("Building B guest cannot reach Finance", "@enter(DIST-B1[Vlan130])", "10.10.130.50", "10.10.20.10", False, {}),
+    ("Building B guest cannot reach Finance (second switch)", "@enter(DIST-B2[Vlan130])", "10.10.130.50", "10.10.20.10", False, {}),
 ]
 
 
@@ -41,8 +47,8 @@ def run(bf):
          [f"{r['Interface']} to {r['Remote_Interface']}: {r['Session_Status']}"
           for r in rows(bf.q.ospfSessionCompatibility().answer().frame()) if r["Session_Status"] != "ESTABLISHED"]),
     ]
-    for name, start, src, dst, expected in POLICY:
-        flows = getting_through(bf, start, src, dst)
+    for name, start, src, dst, expected, headers in POLICY:
+        flows = getting_through(bf, start, src, dst, **headers)
         if bool(flows) == expected:
             out.append((name, []))
         else:

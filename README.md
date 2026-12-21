@@ -33,7 +33,11 @@ These tests cover the pass and fail logic, and need no Docker.
 
 ## Limits
 
-**The check has not been run against a real Batfish server yet**, because Docker is not installed on the PC it was built on. The first GitHub run will do that, and may need small fixes.
+Batfish works from configs, so it cannot see bad cables or hardware faults. The configs are a lab design, not a live network.
+
+## A real hole it found
+
+On its first run, Batfish showed that guests could reach Finance. The guest ACL allowed DHCP packets to *any* address, so traffic from UDP port 68 to port 67 got through before the block. The rule now allows broadcasts and the DHCP server only. See the commit history.
 
 ## Learn it
 
